@@ -21,12 +21,13 @@ use std::sync::Arc;
 use arrow::array::{Array, Int64Array};
 use arrow::datatypes::DataType;
 use arrow::datatypes::DataType::{Int32, Int64};
+use arrow::datatypes::Field;
 use datafusion_common::cast::as_int32_array;
 use datafusion_common::{
-    exec_err, utils::take_function_args, DataFusionError, Result, ScalarValue,
+    exec_err, internal_err, utils::take_function_args, DataFusionError, Result, ScalarValue,
 };
 use datafusion_expr::Signature;
-use datafusion_expr::{ColumnarValue, ScalarFunctionArgs, ScalarUDFImpl, Volatility};
+use datafusion_expr::{ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Volatility};
 
 /// <https://spark.apache.org/docs/latest/api/sql/index.html#factorial>
 #[derive(Debug, PartialEq, Eq, Hash)]
@@ -64,7 +65,14 @@ impl ScalarUDFImpl for SparkFactorial {
     }
 
     fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
-        Ok(Int64)
+        internal_err!("return_field_from_args should be used instead")
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // FACTORIAL returns an Int64 value
+        // The result is nullable if any of the input arguments is nullable
+        let nullable = args.arg_fields.iter().any(|f| f.is_nullable());
+        Ok(Arc::new(Field::new("factorial", Int64, nullable)))
     }
 
     fn invoke_with_args(&self, args: ScalarFunctionArgs) -> Result<ColumnarValue> {

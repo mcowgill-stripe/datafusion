@@ -23,11 +23,12 @@ use crate::function::map::utils::{
 };
 use arrow::array::{Array, ArrayRef, NullArray};
 use arrow::compute::kernels::cast;
-use arrow::datatypes::DataType;
+use arrow::datatypes::{DataType, Field};
 use datafusion_common::utils::take_function_args;
-use datafusion_common::Result;
-use datafusion_expr::{ColumnarValue, ScalarUDFImpl, Signature, Volatility};
+use datafusion_common::{internal_err, Result};
+use datafusion_expr::{ColumnarValue, ReturnFieldArgs, ScalarUDFImpl, Signature, Volatility};
 use datafusion_functions::utils::make_scalar_function;
+use std::sync::Arc;
 
 /// Spark-compatible `map_from_arrays` expression
 /// <https://spark.apache.org/docs/latest/api/sql/index.html#map_from_arrays>
@@ -64,11 +65,22 @@ impl ScalarUDFImpl for MapFromArrays {
     }
 
     fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
-        let [key_type, value_type] = take_function_args("map_from_arrays", arg_types)?;
-        Ok(map_type_from_key_value_types(
+        internal_err!("return_field_from_args should be used instead")
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // MAP_FROM_ARRAYS returns a Map type constructed from key and value arrays
+        // The result is nullable if any of the input arguments is nullable
+        let nullable = args.arg_fields.iter().any(|f| f.is_nullable());
+        
+        let arg_types: Vec<_> = args.arg_fields.iter().map(|f| f.data_type()).collect();
+        let [key_type, value_type] = take_function_args("map_from_arrays", &arg_types)?;
+        let return_type = map_type_from_key_value_types(
             get_element_type(key_type)?,
             get_element_type(value_type)?,
-        ))
+        );
+        
+        Ok(Arc::new(Field::new("map_from_arrays", return_type, nullable)))
     }
 
     fn invoke_with_args(

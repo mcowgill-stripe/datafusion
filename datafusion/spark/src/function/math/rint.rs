@@ -23,11 +23,11 @@ use arrow::compute::cast;
 use arrow::datatypes::DataType::{
     Float32, Float64, Int16, Int32, Int64, Int8, UInt16, UInt32, UInt64, UInt8,
 };
-use arrow::datatypes::{DataType, Float32Type, Float64Type};
-use datafusion_common::{assert_eq_or_internal_err, exec_err, Result};
+use arrow::datatypes::{DataType, Field, Float32Type, Float64Type};
+use datafusion_common::{assert_eq_or_internal_err, exec_err, internal_err, Result};
 use datafusion_expr::sort_properties::{ExprProperties, SortProperties};
 use datafusion_expr::{
-    ColumnarValue, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
+    ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
 };
 use datafusion_functions::utils::make_scalar_function;
 
@@ -64,7 +64,14 @@ impl ScalarUDFImpl for SparkRint {
     }
 
     fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
-        Ok(Float64)
+        internal_err!("return_field_from_args should be used instead")
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // RINT returns a Float64 value
+        // The result is nullable if any of the input arguments is nullable
+        let nullable = args.arg_fields.iter().any(|f| f.is_nullable());
+        Ok(Arc::new(Field::new("rint", Float64, nullable)))
     }
 
     fn invoke_with_args(&self, args: ScalarFunctionArgs) -> Result<ColumnarValue> {

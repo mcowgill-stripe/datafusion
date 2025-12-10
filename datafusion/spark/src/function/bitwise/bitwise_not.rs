@@ -16,10 +16,10 @@
 // under the License.
 
 use arrow::compute::kernels::bitwise;
-use arrow::datatypes::{Int16Type, Int32Type, Int64Type, Int8Type};
+use arrow::datatypes::{Field, Int16Type, Int32Type, Int64Type, Int8Type};
 use arrow::{array::*, datatypes::DataType};
-use datafusion_common::{plan_err, Result};
-use datafusion_expr::{ColumnarValue, TypeSignature, Volatility};
+use datafusion_common::{internal_err, plan_err, Result};
+use datafusion_expr::{ColumnarValue, ReturnFieldArgs, TypeSignature, Volatility};
 use datafusion_expr::{ScalarFunctionArgs, ScalarUDFImpl, Signature};
 use datafusion_functions::utils::make_scalar_function;
 use std::{any::Any, sync::Arc};
@@ -65,7 +65,15 @@ impl ScalarUDFImpl for SparkBitwiseNot {
     }
 
     fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
-        Ok(arg_types[0].clone())
+        internal_err!("return_field_from_args should be used instead")
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // BITWISE_NOT returns the same type as input
+        // The result is nullable if any of the input arguments is nullable
+        let nullable = args.arg_fields.iter().any(|f| f.is_nullable());
+        let return_type = args.arg_fields[0].data_type().clone();
+        Ok(Arc::new(Field::new("bitwise_not", return_type, nullable)))
     }
 
     fn invoke_with_args(&self, args: ScalarFunctionArgs) -> Result<ColumnarValue> {

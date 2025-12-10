@@ -18,13 +18,14 @@
 use std::any::Any;
 
 use arrow::array::ArrayRef;
-use arrow::datatypes::DataType;
+use arrow::datatypes::{DataType, Field};
 
 use datafusion_common::Result;
 use datafusion_expr::{
-    ColumnarValue, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
+    ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
 };
 use datafusion_functions::utils::make_scalar_function;
+use std::sync::Arc;
 
 use crate::function::url::url_decode::{spark_handled_url_decode, UrlDecode};
 
@@ -64,6 +65,12 @@ impl ScalarUDFImpl for TryUrlDecode {
 
     fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
         self.url_decoder.return_type(arg_types)
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // TRY_URL_DECODE delegates to url_decode but with the name changed
+        let field = self.url_decoder.return_field_from_args(args)?;
+        Ok(Arc::new(Field::new("try_url_decode", field.data_type().clone(), field.is_nullable())))
     }
 
     fn invoke_with_args(&self, args: ScalarFunctionArgs) -> Result<ColumnarValue> {

@@ -15,12 +15,13 @@
 // specific language governing permissions and limitations
 // under the License.
 
-use arrow::datatypes::DataType;
+use arrow::datatypes::{DataType, Field};
 use datafusion_common::{internal_err, plan_err, Result};
 use datafusion_expr::{
     binary::try_type_union_resolution, simplify::ExprSimplifyResult, when, ColumnarValue,
-    Expr, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
+    Expr, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
 };
+use std::sync::Arc;
 
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct SparkIf {
@@ -76,7 +77,15 @@ impl ScalarUDFImpl for SparkIf {
     }
 
     fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
-        Ok(arg_types[1].clone())
+        internal_err!("return_field_from_args should be used instead")
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // IF returns the type of the then/else branches (arg_types[1])
+        // The result is nullable if any of the branches is nullable
+        let nullable = args.arg_fields.iter().skip(1).any(|f| f.is_nullable());
+        let return_type = args.arg_fields[1].data_type().clone();
+        Ok(Arc::new(Field::new("if", return_type, nullable)))
     }
 
     fn invoke_with_args(&self, _args: ScalarFunctionArgs) -> Result<ColumnarValue> {

@@ -19,13 +19,14 @@ use std::any::Any;
 
 use crate::function::url::parse_url::{spark_handled_parse_url, ParseUrl};
 use arrow::array::ArrayRef;
-use arrow::datatypes::DataType;
+use arrow::datatypes::{DataType, Field};
 use datafusion_common::Result;
 use datafusion_expr::{
-    ColumnarValue, ScalarFunctionArgs, ScalarUDFImpl, Signature, TypeSignature,
+    ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature, TypeSignature,
     Volatility,
 };
 use datafusion_functions::utils::make_scalar_function;
+use std::sync::Arc;
 
 /// TRY_PARSE_URL function for tolerant URL component extraction (never errors; returns NULL on invalid or missing parts).
 /// <https://spark.apache.org/docs/latest/api/sql/index.html#try_parse_url>
@@ -67,6 +68,13 @@ impl ScalarUDFImpl for TryParseUrl {
     fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
         let parse_url: ParseUrl = ParseUrl::new();
         parse_url.return_type(arg_types)
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // TRY_PARSE_URL delegates to parse_url but with the name changed
+        let parse_url: ParseUrl = ParseUrl::new();
+        let field = parse_url.return_field_from_args(args)?;
+        Ok(Arc::new(Field::new("try_parse_url", field.data_type().clone(), field.is_nullable())))
     }
 
     fn invoke_with_args(&self, args: ScalarFunctionArgs) -> Result<ColumnarValue> {

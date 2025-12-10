@@ -19,13 +19,13 @@ use std::any::Any;
 use std::sync::Arc;
 
 use arrow::array::{ArrayRef, LargeStringArray, StringArray, StringViewArray};
-use arrow::datatypes::DataType;
+use arrow::datatypes::{DataType, Field};
 use datafusion_common::cast::{
     as_large_string_array, as_string_array, as_string_view_array,
 };
-use datafusion_common::{exec_err, plan_err, Result};
+use datafusion_common::{exec_err, internal_err, plan_err, Result};
 use datafusion_expr::{
-    ColumnarValue, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
+    ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
 };
 use datafusion_functions::utils::make_scalar_function;
 use url::form_urlencoded::byte_serialize;
@@ -77,15 +77,15 @@ impl ScalarUDFImpl for UrlEncode {
     }
 
     fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
-        if arg_types.len() != 1 {
-            return plan_err!(
-                "{} expects 1 argument, but got {}",
-                self.name(),
-                arg_types.len()
-            );
-        }
-        // As the type signature is already checked, we can safely return the type of the first argument
-        Ok(arg_types[0].clone())
+        internal_err!("return_field_from_args should be used instead")
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // URL_ENCODE returns the same string type as input
+        // The result is nullable if any of the input arguments is nullable
+        let nullable = args.arg_fields.iter().any(|f| f.is_nullable());
+        let return_type = args.arg_fields[0].data_type().clone();
+        Ok(Arc::new(Field::new("url_encode", return_type, nullable)))
     }
 
     fn invoke_with_args(&self, args: ScalarFunctionArgs) -> Result<ColumnarValue> {

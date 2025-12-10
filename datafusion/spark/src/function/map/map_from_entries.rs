@@ -23,11 +23,12 @@ use crate::function::map::utils::{
 };
 use arrow::array::{Array, ArrayRef, NullBufferBuilder, StructArray};
 use arrow::buffer::NullBuffer;
-use arrow::datatypes::DataType;
+use arrow::datatypes::{DataType, Field};
 use datafusion_common::utils::take_function_args;
-use datafusion_common::{exec_err, Result};
-use datafusion_expr::{ColumnarValue, ScalarUDFImpl, Signature, Volatility};
+use datafusion_common::{exec_err, internal_err, Result};
+use datafusion_expr::{ColumnarValue, ReturnFieldArgs, ScalarUDFImpl, Signature, Volatility};
 use datafusion_functions::utils::make_scalar_function;
+use std::sync::Arc;
 
 /// Spark-compatible `map_from_entries` expression
 /// <https://spark.apache.org/docs/latest/api/sql/index.html#map_from_entries>
@@ -64,7 +65,16 @@ impl ScalarUDFImpl for MapFromEntries {
     }
 
     fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
-        let [entries_type] = take_function_args("map_from_entries", arg_types)?;
+        internal_err!("return_field_from_args should be used instead")
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // MAP_FROM_ENTRIES returns a Map type constructed from an array of entries
+        // The result is nullable if any of the input arguments is nullable
+        let nullable = args.arg_fields.iter().any(|f| f.is_nullable());
+        
+        let arg_types: Vec<_> = args.arg_fields.iter().map(|f| f.data_type()).collect();
+        let [entries_type] = take_function_args("map_from_entries", &arg_types)?;
         let entries_element_type = get_element_type(entries_type)?;
         let (keys_type, values_type) = match entries_element_type {
             DataType::Struct(fields) if fields.len() == 2 => {
@@ -75,7 +85,9 @@ impl ScalarUDFImpl for MapFromEntries {
                 wrong_type
             ),
         }?;
-        Ok(map_type_from_key_value_types(keys_type, values_type))
+        let return_type = map_type_from_key_value_types(keys_type, values_type);
+        
+        Ok(Arc::new(Field::new("map_from_entries", return_type, nullable)))
     }
 
     fn invoke_with_args(

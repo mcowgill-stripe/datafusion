@@ -22,10 +22,10 @@ use crate::function::error_utils::{
 };
 use crate::function::math::hex::spark_sha2_hex;
 use arrow::array::{ArrayRef, AsArray, StringArray};
-use arrow::datatypes::{DataType, Int32Type};
-use datafusion_common::{exec_err, internal_datafusion_err, Result, ScalarValue};
+use arrow::datatypes::{DataType, Field, Int32Type};
+use datafusion_common::{exec_err, internal_datafusion_err, internal_err, Result, ScalarValue};
 use datafusion_expr::Signature;
-use datafusion_expr::{ColumnarValue, ScalarFunctionArgs, ScalarUDFImpl, Volatility};
+use datafusion_expr::{ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Volatility};
 pub use datafusion_functions::crypto::basic::{sha224, sha256, sha384, sha512};
 use std::any::Any;
 use std::sync::Arc;
@@ -66,10 +66,19 @@ impl ScalarUDFImpl for SparkSha2 {
     }
 
     fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
-        if arg_types[1].is_null() {
-            return Ok(DataType::Null);
+        internal_err!("return_field_from_args should be used instead")
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
+        // SHA2 returns a Utf8 value (or Null if input is Null)
+        // The result is nullable if any of the input arguments is nullable
+        let nullable = args.arg_fields.iter().any(|f| f.is_nullable());
+        
+        if args.arg_fields[1].data_type().is_null() {
+            return Ok(Arc::new(Field::new("sha2", DataType::Null, nullable)));
         }
-        Ok(match arg_types[0] {
+        
+        let return_type = match args.arg_fields[0].data_type() {
             DataType::Utf8View
             | DataType::LargeUtf8
             | DataType::Utf8
@@ -83,7 +92,9 @@ impl ScalarUDFImpl for SparkSha2 {
                     self.name()
                 )
             }
-        })
+        };
+        
+        Ok(Arc::new(Field::new("sha2", return_type, nullable)))
     }
 
     fn invoke_with_args(&self, args: ScalarFunctionArgs) -> Result<ColumnarValue> {
