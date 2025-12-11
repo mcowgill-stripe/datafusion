@@ -64,7 +64,7 @@ impl ScalarUDFImpl for MapFromEntries {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -142,4 +142,63 @@ fn map_from_entries_inner(args: &[ArrayRef]) -> Result<ArrayRef> {
         None,
         res_nulls.as_ref(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::datatypes::{DataType, Field};
+    use datafusion_expr::ReturnFieldArgs;
+    use std::sync::Arc;
+
+    #[test]
+    fn test_map_from_entries_nullability() {
+        let map_from_entries_func = MapFromEntries::new();
+
+        // Test with non-nullable argument
+        let struct_fields = vec![
+            Arc::new(Field::new("key", DataType::Int32, false)),
+            Arc::new(Field::new("value", DataType::Utf8, false)),
+        ];
+        let non_nullable_field = Arc::new(Field::new(
+            "entries",
+            DataType::List(Arc::new(Field::new_list_field(
+                DataType::Struct(struct_fields.into()),
+                false,
+            ))),
+            false,
+        ));
+
+        let result = map_from_entries_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+
+        // Test with nullable argument
+        let struct_fields = vec![
+            Arc::new(Field::new("key", DataType::Int32, false)),
+            Arc::new(Field::new("value", DataType::Utf8, false)),
+        ];
+        let nullable_field = Arc::new(Field::new(
+            "entries",
+            DataType::List(Arc::new(Field::new_list_field(
+                DataType::Struct(struct_fields.into()),
+                false,
+            ))),
+            true,
+        ));
+
+        let result = map_from_entries_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+    }
 }

@@ -69,7 +69,7 @@ impl ScalarUDFImpl for SparkAbs {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -233,6 +233,37 @@ mod tests {
                 _ => unreachable!(),
             }
         }};
+    }
+
+    #[test]
+    fn test_abs_nullability() {
+        let abs_func = SparkAbs::new();
+
+        // Test with non-nullable Int32 argument
+        let non_nullable_field = Arc::new(Field::new("num", DataType::Int32, false));
+
+        let result = abs_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int32);
+
+        // Test with nullable Float64 argument
+        let nullable_field = Arc::new(Field::new("num", DataType::Float64, true));
+
+        let result = abs_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Float64);
     }
 
     #[test]

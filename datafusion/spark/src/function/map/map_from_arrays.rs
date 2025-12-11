@@ -64,7 +64,7 @@ impl ScalarUDFImpl for MapFromArrays {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -114,4 +114,63 @@ fn map_from_arrays_inner(args: &[ArrayRef]) -> Result<ArrayRef> {
         keys.nulls(),
         values.nulls(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::datatypes::{DataType, Field};
+    use datafusion_expr::ReturnFieldArgs;
+    use std::sync::Arc;
+
+    #[test]
+    fn test_map_from_arrays_nullability() {
+        let map_from_arrays_func = MapFromArrays::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_fields = vec![
+            Arc::new(Field::new(
+                "keys",
+                DataType::List(Arc::new(Field::new_list_field(DataType::Int32, false))),
+                false,
+            )),
+            Arc::new(Field::new(
+                "values",
+                DataType::List(Arc::new(Field::new_list_field(DataType::Utf8, false))),
+                false,
+            )),
+        ];
+
+        let result = map_from_arrays_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &non_nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+
+        // Test with nullable arguments
+        let nullable_fields = vec![
+            Arc::new(Field::new(
+                "keys",
+                DataType::List(Arc::new(Field::new_list_field(DataType::Int32, false))),
+                true,
+            )),
+            Arc::new(Field::new(
+                "values",
+                DataType::List(Arc::new(Field::new_list_field(DataType::Utf8, false))),
+                false,
+            )),
+        ];
+
+        let result = map_from_arrays_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+    }
 }

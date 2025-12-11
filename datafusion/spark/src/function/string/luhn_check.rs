@@ -159,3 +159,40 @@ fn luhn_check_impl(input: &str) -> bool {
 
     digits_processed > 0 && sum.is_multiple_of(10)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_luhn_check_nullability() {
+        let luhn_func = SparkLuhnCheck::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("str", DataType::Utf8, false));
+
+        let result = luhn_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &Boolean);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("str", DataType::Utf8, true));
+
+        let result = luhn_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &Boolean);
+    }
+}

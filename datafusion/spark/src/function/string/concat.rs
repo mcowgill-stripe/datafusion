@@ -273,4 +273,41 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn test_concat_nullability() {
+        use datafusion_expr::ReturnFieldArgs;
+        
+        let concat_func = SparkConcat::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_field1 = Arc::new(Field::new("str1", DataType::Utf8, false));
+        let non_nullable_field2 = Arc::new(Field::new("str2", DataType::Utf8, false));
+
+        let result = concat_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[
+                    Arc::clone(&non_nullable_field1),
+                    Arc::clone(&non_nullable_field2),
+                ],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("str1", DataType::Utf8, true));
+
+        let result = concat_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field), Arc::clone(&non_nullable_field2)],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+    }
 }

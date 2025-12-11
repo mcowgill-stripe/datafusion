@@ -138,3 +138,40 @@ fn chr(args: &[ArrayRef]) -> Result<ArrayRef> {
 
     Ok(Arc::new(builder.finish()) as ArrayRef)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_char_nullability() {
+        let char_func = CharFunc::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("num", Int64, false));
+
+        let result = char_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &Utf8);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("num", Int64, true));
+
+        let result = char_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &Utf8);
+    }
+}

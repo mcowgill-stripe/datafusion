@@ -129,3 +129,40 @@ fn spark_crc32(args: &[ArrayRef]) -> Result<ArrayRef> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_crc32_nullability() {
+        let crc32_func = SparkCrc32::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("data", DataType::Binary, false));
+
+        let result = crc32_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int64);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("data", DataType::Binary, true));
+
+        let result = crc32_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int64);
+    }
+}

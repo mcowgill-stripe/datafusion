@@ -428,4 +428,39 @@ mod test {
 
         assert_eq!(string_array, &expected_array);
     }
+
+    #[test]
+    fn test_hex_nullability() {
+        use arrow::datatypes::{DataType, Field};
+        use datafusion_expr::{ReturnFieldArgs, ScalarUDFImpl};
+        use super::SparkHex;
+        
+        let hex_func = SparkHex::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("data", DataType::Int64, false));
+
+        let result = hex_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("data", DataType::Binary, true));
+
+        let result = hex_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+    }
 }

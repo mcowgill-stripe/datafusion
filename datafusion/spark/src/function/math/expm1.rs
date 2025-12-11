@@ -97,3 +97,41 @@ impl ScalarUDFImpl for SparkExpm1 {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::datatypes::DataType::Float64;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_expm1_nullability() {
+        let expm1_func = SparkExpm1::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("num", Float64, false));
+
+        let result = expm1_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &Float64);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("num", Float64, true));
+
+        let result = expm1_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &Float64);
+    }
+}

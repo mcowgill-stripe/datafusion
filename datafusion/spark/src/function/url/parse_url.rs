@@ -142,7 +142,7 @@ impl ScalarUDFImpl for ParseUrl {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -434,5 +434,42 @@ mod tests {
         let err = spark_handled_parse_url(&[urls, bad_part], |x| x).unwrap_err();
         let msg = format!("{err}");
         assert!(msg.contains("expects STRING arguments"));
+    }
+
+    #[test]
+    fn test_parse_url_nullability() {
+        let parse_url_func = ParseUrl::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_fields = vec![
+            Arc::new(Field::new("url", DataType::Utf8, false)),
+            Arc::new(Field::new("part", DataType::Utf8, false)),
+        ];
+
+        let result = parse_url_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &non_nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+
+        // Test with nullable arguments
+        let nullable_fields = vec![
+            Arc::new(Field::new("url", DataType::Utf8, true)),
+            Arc::new(Field::new("part", DataType::Utf8, false)),
+        ];
+
+        let result = parse_url_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
     }
 }

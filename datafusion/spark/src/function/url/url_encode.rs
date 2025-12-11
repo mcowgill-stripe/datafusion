@@ -23,7 +23,7 @@ use arrow::datatypes::{DataType, Field};
 use datafusion_common::cast::{
     as_large_string_array, as_string_array, as_string_view_array,
 };
-use datafusion_common::{exec_err, internal_err, plan_err, Result};
+use datafusion_common::{exec_err, internal_err, Result};
 use datafusion_expr::{
     ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
 };
@@ -76,7 +76,7 @@ impl ScalarUDFImpl for UrlEncode {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -127,5 +127,43 @@ fn spark_url_encode(args: &[ArrayRef]) -> Result<ArrayRef> {
             .collect::<Result<StringViewArray>>()
             .map(|array| Arc::new(array) as ArrayRef),
         other => exec_err!("`url_encode`: Expr must be STRING, got {other:?}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::datatypes::DataType;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_url_encode_nullability() {
+        let url_encode_func = UrlEncode::new();
+
+        // Test with non-nullable Utf8 argument
+        let non_nullable_field = Arc::new(Field::new("url", DataType::Utf8, false));
+
+        let result = url_encode_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+
+        // Test with nullable LargeUtf8 argument
+        let nullable_field = Arc::new(Field::new("url", DataType::LargeUtf8, true));
+
+        let result = url_encode_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::LargeUtf8);
     }
 }

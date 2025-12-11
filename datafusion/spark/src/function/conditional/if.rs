@@ -76,7 +76,7 @@ impl ScalarUDFImpl for SparkIf {
         Ok(result)
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -106,5 +106,71 @@ impl ScalarUDFImpl for SparkIf {
         let case_expr = when(condition, then_expr).otherwise(else_expr)?;
 
         Ok(ExprSimplifyResult::Simplified(case_expr))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::datatypes::DataType;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_if_nullability() {
+        let if_func = SparkIf::new();
+
+        // Test with non-nullable branches
+        let condition_field = Arc::new(Field::new("cond", DataType::Boolean, false));
+        let then_field = Arc::new(Field::new("then", DataType::Int32, false));
+        let else_field = Arc::new(Field::new("else", DataType::Int32, false));
+
+        let result = if_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[
+                    Arc::clone(&condition_field),
+                    Arc::clone(&then_field),
+                    Arc::clone(&else_field),
+                ],
+                scalar_arguments: &[None, None, None],
+            })
+            .unwrap();
+
+        // Result should not be nullable when both branches are non-nullable
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int32);
+
+        // Test with nullable then branch
+        let nullable_then = Arc::new(Field::new("then", DataType::Int32, true));
+
+        let result = if_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[
+                    Arc::clone(&condition_field),
+                    Arc::clone(&nullable_then),
+                    Arc::clone(&else_field),
+                ],
+                scalar_arguments: &[None, None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int32);
+
+        // Test with nullable else branch
+        let nullable_else = Arc::new(Field::new("else", DataType::Int32, true));
+
+        let result = if_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[
+                    Arc::clone(&condition_field),
+                    Arc::clone(&then_field),
+                    Arc::clone(&nullable_else),
+                ],
+                scalar_arguments: &[None, None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int32);
     }
 }

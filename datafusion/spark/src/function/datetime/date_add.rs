@@ -143,3 +143,45 @@ fn spark_date_add(args: &[ArrayRef]) -> Result<ArrayRef> {
     };
     Ok(Arc::new(result))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::datatypes::DataType;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_date_add_nullability() {
+        let date_add_func = SparkDateAdd::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_field1 = Arc::new(Field::new("date", DataType::Date32, false));
+        let non_nullable_field2 = Arc::new(Field::new("days", DataType::Int32, false));
+
+        let result = date_add_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[
+                    Arc::clone(&non_nullable_field1),
+                    Arc::clone(&non_nullable_field2),
+                ],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Date32);
+
+        // Test with nullable date
+        let nullable_field = Arc::new(Field::new("date", DataType::Date32, true));
+
+        let result = date_add_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field), Arc::clone(&non_nullable_field2)],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Date32);
+    }
+}

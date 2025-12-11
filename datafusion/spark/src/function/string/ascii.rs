@@ -83,3 +83,42 @@ impl ScalarUDFImpl for SparkAscii {
         Ok(vec![DataType::Utf8])
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_ascii_nullability() {
+        let ascii_func = SparkAscii::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("str", DataType::Utf8, false));
+
+        let result = ascii_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        // The result should not be nullable when input is non-nullable
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int32);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("str", DataType::Utf8, true));
+
+        let result = ascii_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        // The result should be nullable when input is nullable
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int32);
+    }
+}

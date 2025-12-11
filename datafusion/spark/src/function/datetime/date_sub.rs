@@ -141,3 +141,46 @@ fn spark_date_sub(args: &[ArrayRef]) -> Result<ArrayRef> {
     };
     Ok(Arc::new(result))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_date_sub_nullability() {
+        let date_sub_func = SparkDateSub::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_fields = vec![
+            Arc::new(Field::new("date", DataType::Date32, false)),
+            Arc::new(Field::new("days", DataType::Int32, false)),
+        ];
+
+        let result = date_sub_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &non_nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Date32);
+
+        // Test with nullable arguments
+        let nullable_fields = vec![
+            Arc::new(Field::new("date", DataType::Date32, true)),
+            Arc::new(Field::new("days", DataType::Int32, false)),
+        ];
+
+        let result = date_sub_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Date32);
+    }
+}

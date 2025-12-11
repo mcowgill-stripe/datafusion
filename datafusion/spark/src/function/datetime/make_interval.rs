@@ -613,4 +613,50 @@ mod tests {
 
         Ok(())
     }
+
+    #[test]
+    fn test_make_interval_nullability() {
+        use arrow::datatypes::IntervalUnit::MonthDayNano;
+        
+        let make_interval_func = SparkMakeInterval::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_fields = vec![
+            Arc::new(Field::new("years", DataType::Int32, false)),
+            Arc::new(Field::new("months", DataType::Int32, false)),
+            Arc::new(Field::new("weeks", DataType::Int32, false)),
+        ];
+
+        let result = make_interval_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &non_nullable_fields,
+                scalar_arguments: &[None, None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(
+            result.data_type(),
+            &Interval(MonthDayNano)
+        );
+
+        // Test with one nullable argument
+        let nullable_fields = vec![
+            Arc::new(Field::new("years", DataType::Int32, true)),
+            Arc::new(Field::new("months", DataType::Int32, false)),
+        ];
+
+        let result = make_interval_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(
+            result.data_type(),
+            &Interval(MonthDayNano)
+        );
+    }
 }

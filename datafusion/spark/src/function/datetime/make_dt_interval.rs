@@ -519,4 +519,44 @@ mod tests {
 
         Ok(())
     }
+
+    #[test]
+    fn test_make_dt_interval_nullability() {
+        use arrow::datatypes::DataType::Duration;
+        use arrow::datatypes::TimeUnit::Microsecond;
+        
+        let make_dt_interval_func = SparkMakeDtInterval::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_fields = vec![
+            Arc::new(Field::new("days", DataType::Int32, false)),
+            Arc::new(Field::new("hours", DataType::Int32, false)),
+        ];
+
+        let result = make_dt_interval_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &non_nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &Duration(Microsecond));
+
+        // Test with nullable arguments
+        let nullable_fields = vec![
+            Arc::new(Field::new("days", DataType::Int32, true)),
+            Arc::new(Field::new("hours", DataType::Int32, false)),
+        ];
+
+        let result = make_dt_interval_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &Duration(Microsecond));
+    }
 }

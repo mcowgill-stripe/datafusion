@@ -231,3 +231,46 @@ fn spark_next_day(days: i32, day_of_week: &str) -> Option<i32> {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_next_day_nullability() {
+        let next_day_func = SparkNextDay::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_fields = vec![
+            Arc::new(Field::new("date", DataType::Date32, false)),
+            Arc::new(Field::new("day_of_week", DataType::Utf8, false)),
+        ];
+
+        let result = next_day_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &non_nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Date32);
+
+        // Test with nullable arguments
+        let nullable_fields = vec![
+            Arc::new(Field::new("date", DataType::Date32, false)),
+            Arc::new(Field::new("day_of_week", DataType::Utf8, true)),
+        ];
+
+        let result = next_day_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Date32);
+    }
+}

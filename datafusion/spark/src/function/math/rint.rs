@@ -122,6 +122,38 @@ pub fn spark_rint(args: &[ArrayRef]) -> Result<ArrayRef> {
 mod tests {
     use super::*;
     use arrow::array::Float64Array;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_rint_nullability() {
+        let rint_func = SparkRint::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("num", Float64, false));
+
+        let result = rint_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &Float64);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("num", Int32, true));
+
+        let result = rint_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &Float64);
+    }
 
     #[test]
     fn test_rint_positive_decimals() {

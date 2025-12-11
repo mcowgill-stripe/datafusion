@@ -125,3 +125,46 @@ fn spark_bit_get(args: &[ArrayRef]) -> Result<ArrayRef> {
     )?;
     Ok(Arc::new(ret))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_bit_get_nullability() {
+        let bit_get_func = SparkBitGet::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_fields = vec![
+            Arc::new(Field::new("value", DataType::Int64, false)),
+            Arc::new(Field::new("pos", DataType::Int32, false)),
+        ];
+
+        let result = bit_get_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &non_nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int8);
+
+        // Test with nullable arguments
+        let nullable_fields = vec![
+            Arc::new(Field::new("value", DataType::Int64, true)),
+            Arc::new(Field::new("pos", DataType::Int32, false)),
+        ];
+
+        let result = bit_get_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int8);
+    }
+}

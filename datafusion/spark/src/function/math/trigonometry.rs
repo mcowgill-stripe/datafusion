@@ -179,3 +179,72 @@ fn spark_sec(arg: &ColumnarValue) -> Result<ColumnarValue> {
         )),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::datatypes::DataType;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_csc_nullability() {
+        let csc_func = SparkCsc::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("angle", DataType::Float64, false));
+
+        let result = csc_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Float64);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("angle", DataType::Float64, true));
+
+        let result = csc_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Float64);
+    }
+
+    #[test]
+    fn test_sec_nullability() {
+        let sec_func = SparkSec::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("angle", DataType::Float64, false));
+
+        let result = sec_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Float64);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("angle", DataType::Float64, true));
+
+        let result = sec_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Float64);
+    }
+}

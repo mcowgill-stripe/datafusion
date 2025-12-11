@@ -78,7 +78,7 @@ impl ScalarUDFImpl for FormatStringFunc {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -2350,4 +2350,59 @@ fn trim_trailing_0s_hex(number: &str) -> &str {
         }
     }
     number
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::datatypes::DataType;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_format_string_nullability() {
+        let format_func = FormatStringFunc::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_field1 = Arc::new(Field::new("format", DataType::Utf8, false));
+        let non_nullable_field2 = Arc::new(Field::new("arg1", DataType::Int32, false));
+
+        let result = format_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[
+                    Arc::clone(&non_nullable_field1),
+                    Arc::clone(&non_nullable_field2),
+                ],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+
+        // Test with nullable format string
+        let nullable_field = Arc::new(Field::new("format", DataType::Utf8, true));
+
+        let result = format_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field), Arc::clone(&non_nullable_field2)],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+
+        // Test with nullable argument
+        let nullable_arg = Arc::new(Field::new("arg1", DataType::Float64, true));
+
+        let result = format_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field1), Arc::clone(&nullable_arg)],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+    }
 }

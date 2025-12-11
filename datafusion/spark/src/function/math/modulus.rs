@@ -83,7 +83,7 @@ impl ScalarUDFImpl for SparkMod {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -138,7 +138,7 @@ impl ScalarUDFImpl for SparkPmod {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -166,7 +166,9 @@ mod test {
 
     use super::*;
     use arrow::array::*;
+    use arrow::datatypes::{DataType, Field};
     use datafusion_common::ScalarValue;
+    use datafusion_expr::ReturnFieldArgs;
 
     #[test]
     fn test_mod_int32() {
@@ -616,5 +618,75 @@ mod test {
         } else {
             panic!("Expected array result");
         }
+    }
+
+    #[test]
+    fn test_mod_nullability() {
+        let mod_func = SparkMod::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_field1 = Arc::new(Field::new("dividend", DataType::Int32, false));
+        let non_nullable_field2 = Arc::new(Field::new("divisor", DataType::Int32, false));
+
+        let result = mod_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[
+                    Arc::clone(&non_nullable_field1),
+                    Arc::clone(&non_nullable_field2),
+                ],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int32);
+
+        // Test with nullable first argument
+        let nullable_field = Arc::new(Field::new("dividend", DataType::Int32, true));
+
+        let result = mod_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field), Arc::clone(&non_nullable_field2)],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int32);
+    }
+
+    #[test]
+    fn test_pmod_nullability() {
+        let pmod_func = SparkPmod::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_field1 = Arc::new(Field::new("dividend", DataType::Int64, false));
+        let non_nullable_field2 = Arc::new(Field::new("divisor", DataType::Int64, false));
+
+        let result = pmod_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[
+                    Arc::clone(&non_nullable_field1),
+                    Arc::clone(&non_nullable_field2),
+                ],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int64);
+
+        // Test with nullable second argument
+        let nullable_field = Arc::new(Field::new("divisor", DataType::Int64, true));
+
+        let result = pmod_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field1), Arc::clone(&nullable_field)],
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int64);
     }
 }

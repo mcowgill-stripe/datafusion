@@ -20,7 +20,7 @@ use std::any::Any;
 use crate::function::url::parse_url::{spark_handled_parse_url, ParseUrl};
 use arrow::array::ArrayRef;
 use arrow::datatypes::{DataType, Field};
-use datafusion_common::Result;
+use datafusion_common::{internal_err, Result};
 use datafusion_expr::{
     ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature, TypeSignature,
     Volatility,
@@ -65,9 +65,8 @@ impl ScalarUDFImpl for TryParseUrl {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
-        let parse_url: ParseUrl = ParseUrl::new();
-        parse_url.return_type(arg_types)
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
+        internal_err!("return_field_from_args should be used instead")
     }
 
     fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
@@ -88,4 +87,47 @@ fn spark_try_parse_url(args: &[ArrayRef]) -> Result<ArrayRef> {
         Err(_) => Ok(None),
         result => result,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_try_parse_url_nullability() {
+        let try_parse_url_func = TryParseUrl::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_fields = vec![
+            Arc::new(Field::new("url", DataType::Utf8, false)),
+            Arc::new(Field::new("part", DataType::Utf8, false)),
+        ];
+
+        let result = try_parse_url_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &non_nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+
+        // Test with nullable arguments
+        let nullable_fields = vec![
+            Arc::new(Field::new("url", DataType::Utf8, false)),
+            Arc::new(Field::new("part", DataType::Utf8, true)),
+        ];
+
+        let result = try_parse_url_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &nullable_fields,
+                scalar_arguments: &[None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+    }
 }

@@ -20,7 +20,7 @@ use std::any::Any;
 use arrow::array::ArrayRef;
 use arrow::datatypes::{DataType, Field};
 
-use datafusion_common::Result;
+use datafusion_common::{internal_err, Result};
 use datafusion_expr::{
     ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDFImpl, Signature, Volatility,
 };
@@ -63,8 +63,8 @@ impl ScalarUDFImpl for TryUrlDecode {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
-        self.url_decoder.return_type(arg_types)
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
+        internal_err!("return_field_from_args should be used instead")
     }
 
     fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<Arc<Field>> {
@@ -112,5 +112,36 @@ mod tests {
 
         assert_eq!(&expected, result);
         Ok(())
+    }
+
+    #[test]
+    fn test_try_url_decode_nullability() {
+        let try_url_decode_func = TryUrlDecode::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("url", DataType::Utf8, false));
+
+        let result = try_url_decode_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("url", DataType::Utf8, true));
+
+        let result = try_url_decode_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
     }
 }

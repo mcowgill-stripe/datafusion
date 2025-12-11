@@ -143,10 +143,11 @@ fn compute_factorial(num: Option<i32>) -> Option<i64> {
 #[cfg(test)]
 mod test {
     use crate::function::math::factorial::spark_factorial;
+    use super::*;
     use arrow::array::{Int32Array, Int64Array};
     use datafusion_common::cast::as_int64_array;
     use datafusion_common::ScalarValue;
-    use datafusion_expr::ColumnarValue;
+    use datafusion_expr::{ColumnarValue, ReturnFieldArgs};
     use std::sync::Arc;
 
     #[test]
@@ -198,5 +199,36 @@ mod test {
         let expected = 120_i64;
 
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_factorial_nullability() {
+        let factorial_func = SparkFactorial::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("num", Int32, false));
+
+        let result = factorial_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &Int64);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("num", Int32, true));
+
+        let result = factorial_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &Int64);
     }
 }

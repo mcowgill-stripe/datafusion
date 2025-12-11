@@ -64,7 +64,7 @@ impl ScalarUDFImpl for SparkBitwiseNot {
         &self.signature
     }
 
-    fn return_type(&self, arg_types: &[DataType]) -> Result<DataType> {
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
         internal_err!("return_field_from_args should be used instead")
     }
 
@@ -113,5 +113,42 @@ pub fn spark_bitwise_not(args: &[ArrayRef]) -> Result<ArrayRef> {
                 array.data_type()
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_bitwise_not_nullability() {
+        let bitwise_not_func = SparkBitwiseNot::new();
+
+        // Test with non-nullable Int32 argument
+        let non_nullable_field = Arc::new(Field::new("num", DataType::Int32, false));
+
+        let result = bitwise_not_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int32);
+
+        // Test with nullable Int64 argument
+        let nullable_field = Arc::new(Field::new("num", DataType::Int64, true));
+
+        let result = bitwise_not_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Int64);
     }
 }

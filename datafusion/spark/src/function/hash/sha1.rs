@@ -140,3 +140,40 @@ fn spark_sha1(args: &[ArrayRef]) -> Result<ArrayRef> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_sha1_nullability() {
+        let sha1_func = SparkSha1::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("data", DataType::Binary, false));
+
+        let result = sha1_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("data", DataType::Binary, true));
+
+        let result = sha1_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Utf8);
+    }
+}

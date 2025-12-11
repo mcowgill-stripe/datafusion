@@ -126,3 +126,40 @@ fn spark_last_day(days: i32) -> Result<i32> {
         first_day_next_month - Duration::days(1),
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use datafusion_expr::ReturnFieldArgs;
+
+    #[test]
+    fn test_last_day_nullability() {
+        let last_day_func = SparkLastDay::new();
+
+        // Test with non-nullable argument
+        let non_nullable_field = Arc::new(Field::new("date", DataType::Date32, false));
+
+        let result = last_day_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&non_nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Date32);
+
+        // Test with nullable argument
+        let nullable_field = Arc::new(Field::new("date", DataType::Date32, true));
+
+        let result = last_day_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &[Arc::clone(&nullable_field)],
+                scalar_arguments: &[None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &DataType::Date32);
+    }
+}

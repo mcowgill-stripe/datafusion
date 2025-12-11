@@ -789,4 +789,45 @@ mod tests {
             "unexpected error: {msg}"
         );
     }
+
+    #[test]
+    fn test_width_bucket_nullability() {
+        let width_bucket_func = SparkWidthBucket::new();
+
+        // Test with non-nullable arguments
+        let non_nullable_fields = vec![
+            Arc::new(Field::new("value", Float64, false)),
+            Arc::new(Field::new("min", Float64, false)),
+            Arc::new(Field::new("max", Float64, false)),
+            Arc::new(Field::new("count", Int32, false)),
+        ];
+
+        let result = width_bucket_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &non_nullable_fields,
+                scalar_arguments: &[None, None, None, None],
+            })
+            .unwrap();
+
+        assert!(!result.is_nullable());
+        assert_eq!(result.data_type(), &Int32);
+
+        // Test with one nullable argument
+        let mixed_fields = vec![
+            Arc::new(Field::new("value", Float64, true)),
+            Arc::new(Field::new("min", Float64, false)),
+            Arc::new(Field::new("max", Float64, false)),
+            Arc::new(Field::new("count", Int32, false)),
+        ];
+
+        let result = width_bucket_func
+            .return_field_from_args(ReturnFieldArgs {
+                arg_fields: &mixed_fields,
+                scalar_arguments: &[None, None, None, None],
+            })
+            .unwrap();
+
+        assert!(result.is_nullable());
+        assert_eq!(result.data_type(), &Int32);
+    }
 }
